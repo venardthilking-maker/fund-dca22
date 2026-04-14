@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>基金倍投计算器</title>
+<style>
+body { font-family: system-ui; margin: 0; padding: 16px; background: #f6f7fb; }
+.card { background: #fff; padding: 16px; border-radius: 12px; margin-bottom: 14px; box-shadow: 0 4px 12px rgba(0,0,0,.05); }
+input, select, button { width: 100%; padding: 10px; margin-top: 8px; font-size: 16px; border-radius: 8px; border: 1px solid #ddd; }
+button { background: #007aff; color: #fff; border: none; }
+.btn-red { background: #ff3b30; }
+.btn-gray { background: #8e8e93; }
+.info { margin-top: 12px; line-height: 1.8; }
+</style>
+</head>
+<body>
+
+<h2>📉 基金倍投计算器</h2>
+
+<div class="card">
+  <select id="fundSelect"></select>
+  <input id="priceInput" type="number" step="0.001" placeholder="请输入最新净值">
+  <button onclick="updateFund()">提交净值</button>
+  <div class="info" id="result"></div>
+</div>
+
+<div class="card">
+  <input id="newFund" placeholder="新基金名称">
+  <button onclick="addFund()">➕ 新增基金</button>
+</div>
+
+<div class="card">
+  <button onclick="resetFund()">♻️ 重置连续下跌</button>
+  <button class="btn-gray" onclick="clearFund()">🗑 清仓</button>
+</div>
+
+<script>
+const BASE = 100, K = 10, MAX_BUY = 500;
+let funds = JSON.parse(localStorage.getItem("funds")) || {
+  "基金A": { basePrice:1, currentPrice:1, dropTimes:0, totalDrop:0, totalAmount:0 }
+};
+
+function save() {
+  localStorage.setItem("funds", JSON.stringify(funds));
+}
+
+function refresh() {
+  const s = document.getElementById("fundSelect");
+  s.innerHTML = "";
+  Object.keys(funds).forEach(n => s.innerHTML += `<option>${n}</option>`);
+  show();
+}
+
+function addFund() {
+  const name = document.getElementById("newFund").value.trim();
+  if (!name || funds[name]) return alert("名称无效或已存在");
+  funds[name] = { basePrice:1, currentPrice:1, dropTimes:0, totalDrop:0, totalAmount:0 };
+  save(); refresh();
+}
+
+function updateFund() {
+  const name = document.getElementById("fundSelect").value;
+  const price = parseFloat(document.getElementById("priceInput").value);
+  const f = funds[name];
+  const rate = (price - f.currentPrice) / f.currentPrice;
+
+  if (rate < 0) f.dropTimes++;
+  else f.dropTimes = 0;
+
+  let buy = Math.min(BASE * f.dropTimes * Math.abs(rate) * K, MAX_BUY);
+  f.currentPrice = price;
+  f.totalDrop += Math.abs(rate);
+  f.totalAmount += buy;
+  save(); show();
+}
+
+function resetFund() {
+  const f = funds[document.getElementById("fundSelect").value];
+  f.dropTimes = 0;
+  save(); show();
+}
+
+function clearFund() {
+  const name = document.getElementById("fundSelect").value;
+  delete funds[name];
+  save(); refresh();
+}
+
+function show() {
+  const f = funds[document.getElementById("fundSelect").value];
+  document.getElementById("result").innerHTML = `
+    <b>📊 ${document.getElementById("fundSelect").value}</b><br>
+    当前净值：${f.currentPrice.toFixed(3)}<br>
+    连续下跌：${f.dropTimes} 次<br>
+    累计跌幅：${(f.totalDrop*100).toFixed(2)}%<br>
+    <b>本次买入：${Math.min(BASE*f.dropTimes*f.totalDrop*K,MAX_BUY).toFixed(2)} 元</b><br>
+    累计投入：${f.totalAmount.toFixed(2)} 元
+  `;
+}
+
+refresh();
+</script>
+
+</body>
+</html>
